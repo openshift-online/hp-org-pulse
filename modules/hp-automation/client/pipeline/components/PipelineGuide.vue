@@ -162,6 +162,8 @@ const AI_HELPERS_URL = 'https://github.com/openshift-eng/ai-helpers'
 const SKILLS_URL = `${AI_HELPERS_URL}/blob/main/plugins/openshift-developer/skills`
 // Chai's pipeline profiles, pinned to a reviewed commit.
 const PROFILES_URL = 'https://github.com/openshift-eng/ship-help-bot/blob/910ff153b5fad68550cf8868c5f7752fadd3ded2/ship_help_bot/shared/instructions/workspace/profiles'
+// The guideline behind the risk assessment tier definitions.
+const RISK_GUIDELINE_URL = 'https://docs.google.com/document/d/1VnxaDoxrkaM5Eiy3RW5-1zPtq5eI6tVH7Kz9FIcEdGA/edit?tab=t.0#heading=h.xa2gig8rwt9d'
 // The onboarding prompt, split so the page can highlight the part to replace.
 const CHAI_MENTION = '@chai-bot'
 const ONBOARDING_PLACEHOLDER = 'Component X'
@@ -210,8 +212,7 @@ const GUIDE = [
     label: 'Risk assessment',
     sources: [
       skill('pr-risk-assessment'),
-      // Named only, without a link.
-      { label: 'Risk assessment guideline' }
+      { label: 'Risk assessment guideline', url: RISK_GUIDELINE_URL }
     ],
     description: 'Labels pull requests, including the ones solve and backport open, Low, Moderate, or Critical by runtime impact and blast radius, so reviewers know how much attention each needs.'
   }
