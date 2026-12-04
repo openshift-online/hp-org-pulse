@@ -20,23 +20,25 @@ describe('Bug Pipeline Guide', () => {
       'openshift_backport_pipeline.md ↗',
       '/openshift-developer:backport ↗',
       '/openshift-developer:cherry-pick ↗',
-      '/openshift-developer:pr-risk-assessment ↗'
+      '/openshift-developer:pr-risk-assessment ↗',
+      'Risk assessment guideline ↗'
     ])
     const profiles = 'https://github.com/openshift-eng/ship-help-bot/blob/910ff153b5fad68550cf8868c5f7752fadd3ded2/ship_help_bot/shared/instructions/workspace/profiles'
     const skills = 'https://github.com/openshift-eng/ai-helpers/blob/main/plugins/openshift-developer/skills'
+    const guideline = 'https://docs.google.com/document/d/1VnxaDoxrkaM5Eiy3RW5-1zPtq5eI6tVH7Kz9FIcEdGA/edit?tab=t.0#heading=h.xa2gig8rwt9d'
     expect(sources.map(link => link.attributes('href'))).toEqual([
       `${skills}/jira-refine/SKILL.md`,
       `${profiles}/jira_solve_pipeline.md`,
       `${profiles}/openshift_backport_pipeline.md`,
       `${skills}/backport/SKILL.md`,
       `${skills}/cherry-pick/SKILL.md`,
-      `${skills}/pr-risk-assessment/SKILL.md`
+      `${skills}/pr-risk-assessment/SKILL.md`,
+      guideline
     ])
     expect(guide.get('[data-testid="guide-stage-backport"]').findAll('[data-testid="guide-source"]')).toHaveLength(3)
-    const guideline = guide.get('[data-testid="guide-stage-risk"] [data-testid="guide-source-text"]')
-    expect(guideline.text()).toBe('Risk assessment guideline')
-    expect(guideline.element.tagName).toBe('SPAN')
-    expect(guide.html()).not.toContain('docs.google.com')
+    const guidelineLink = guide.get('[data-testid="guide-stage-risk"]').findAll('[data-testid="guide-source"]')[1]
+    expect(guidelineLink.text()).toBe('Risk assessment guideline ↗')
+    expect(guidelineLink.attributes()).toMatchObject({ href: guideline, target: '_blank', rel: 'noopener noreferrer' })
     const refine = guide.get('[data-testid="guide-stage-refine"]')
     expect(refine.text()).toContain('Triages each new OCPBUGS bug into one of:')
     expect(refine.findAll('[data-testid="guide-point"]').map(point => point.text())).toEqual(['CLOSE', 'SOLVE', 'NEEDS_INFO', 'NEED_HUMAN_ANALYSIS'])
@@ -70,10 +72,11 @@ describe('Bug Pipeline Guide', () => {
     expect(nodeStates()).toEqual(['idle', 'idle', 'idle', 'idle'])
 
     // Keyboard focus on a stage's link lights it too; a tap does not.
-    await wrapper.get('[data-testid="guide-stage-risk"] a').trigger('focusin')
+    const riskLinks = wrapper.findAll('[data-testid="guide-stage-risk"] a')
+    await riskLinks[0].trigger('focusin')
     expect(nodeStates()).toEqual(['dimmed', 'related', 'related', 'active'])
     expect(edgeStates()).toEqual(['dimmed', 'dimmed', 'lit', 'lit'])
-    await wrapper.get('[data-testid="guide-stage-risk"] a').trigger('focusout')
+    await riskLinks[0].trigger('focusout')
     await new Promise(resolve => setTimeout(resolve, 120))
     await wrapper.get('[data-testid="guide-stage-solve"]').trigger('pointerenter', { pointerType: 'touch' })
     expect(nodeStates()).toEqual(['idle', 'idle', 'idle', 'idle'])

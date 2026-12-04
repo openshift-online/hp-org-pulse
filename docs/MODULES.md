@@ -84,7 +84,7 @@ openshift-eng/ai-helpers; Chai's `jira_solve_pipeline.md` profile in
 openshift-eng/ship-help-bot (pinned to a commit); the `openshift_backport_pipeline.md`
 profile with the `backport` and `cherry-pick` skills it drives; and the
 `pr-risk-assessment` skill. The risk assessment box also
-names the risk assessment guideline, as plain text without a link. Hovering a box with a mouse,
+links the risk assessment guideline, a Google Doc. Hovering a box with a mouse,
 or focusing one of its links, glows that box, keeps the boxes one edge away lit, animates
 the edges between them toward the next stage, and fades the rest; with reduced motion
 the edges only change color. Below it,
