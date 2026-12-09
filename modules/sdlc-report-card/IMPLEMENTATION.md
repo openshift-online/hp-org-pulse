@@ -216,3 +216,52 @@ Every threshold includes `sourceRow` field mapping to source report card:
 - Row 33: Net delivery flow
 - Row 5: Code review time (with known defect)
 - Rows 16-17: Deployment frequency (with known defect)
+
+---
+
+## File-backed metrics provider (ENGPROD-10573, 2026-12-09)
+
+The rubric now grades real data. A provider interface sits inside the refresh
+handler, selected by `SDLC_METRICS_SOURCE` (non-secret config):
+
+- **`csv` (default)** — `server/providers/csv.js` reads the committed synthetic
+  fixture at `fixtures/pct_items_with_attached_cases.csv`, which matches the
+  preprod `HPORGPULSE_DB.MARTS.PCT_ITEMS_WITH_ATTACHED_CASES` DDL column for
+  column. The fixture is *source*, not data: it ships with the repo, nothing
+  writes it, and it is read from the module directory with plain `fs` — a
+  different mechanism from `readFromStorage`/`writeToStorage`, which govern the
+  `metrics.json` output (AGENTS.md constraint 2).
+- **`snowflake`** — ENGPROD-10509. To land it: add `server/providers/snowflake.js`
+  exporting `{ id: 'snowflake', source: 'preprod'|'prod', description, fetchRaw() }`
+  where `fetchRaw()` returns `{ rows }` keyed by the same mart column names, and
+  register it in `server/providers/index.js`. Nothing above `fetchRaw()` — routes,
+  scopes, scheduler registration, diagnostics, normalization, `export.files` —
+  changes. Selecting `snowflake` today throws a not-implemented error naming
+  ENGPROD-10509.
+
+Going from synthetic to real data is a one-file replacement: overwrite the CSV
+with a `SELECT *` export from the mart (same header), or land the snowflake
+provider and set `SDLC_METRICS_SOURCE=snowflake`.
+
+### Payload shape and provenance
+
+`GET /data` serves the cached document (see `docs/DATA-FORMATS.md`) enriched at
+serve time with each row's rubric `tier` (plus `tierReason`/`tierWarnings`).
+Provenance is structural: top-level `source` (`synthetic`/`preprod`/`prod`) and
+`dataAsOf` (the ticket's `data_as_of`, latest `periodEnd`) so a synthetic or
+stale number cannot be rendered as a live one by accident. Tiers are never baked
+into the stored file.
+
+### Rubric notes
+
+- `thresholds.js` gained `pct-items-with-attached-cases` (row 24, lower is
+  better, percent units, Surpasses `< 1%` sustained 3 quarters). The pre-existing
+  `test-coverage` entry claims `sourceRow: '23-24'` with no `sustainedQuarters`;
+  per the verbatim rubric, rows 23–24 are Regression % and % Items with Attached
+  Cases, and their Surpasses is stricter *and* sustained — that entry needs
+  reconciliation in the remaining-metrics work.
+- `evaluator.js` threads an optional `options.currentQuarter` into
+  `checkSustainedQuarters`. Without it the checker falls back to the wall-clock
+  quarter, double-counting the current value and mis-evaluating historical rows.
+  The serve-time tiering layer (`server/tiering.js`) always pins the row's own
+  quarter.

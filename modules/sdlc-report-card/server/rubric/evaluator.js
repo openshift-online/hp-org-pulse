@@ -27,10 +27,15 @@ const TIERS = {
  * @param {string} [options.cohort] - Subject's cohort (for per-cohort thresholds)
  * @param {Object} [options.crossMetrics] - Other metric values (for compound thresholds)
  * @param {Array} [options.history] - Historical values for sustained checks
+ * @param {string} [options.currentQuarter] - The quarter the value belongs to (YYYY-QN).
+ *   Defaults to the wall-clock quarter for sustained checks. Pass explicitly when
+ *   evaluating a historical row, or when the data's newest quarter is not the current
+ *   calendar quarter — otherwise the current value can be double-counted against a
+ *   wall-clock quarter that has no observation.
  * @returns {Object} { tier: string, reason?: string, warnings?: string[] }
  */
 function evaluateMetric(value, threshold, options = {}) {
-  const { cohort, crossMetrics = {}, history = [] } = options
+  const { cohort, crossMetrics = {}, history = [], currentQuarter } = options
 
   // Handle not-yet-instrumented case
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -40,16 +45,16 @@ function evaluateMetric(value, threshold, options = {}) {
   // Route to appropriate handler based on threshold type
   switch (threshold.type) {
     case 'ordered-bands':
-      return evaluateOrderedBands(value, threshold, history)
+      return evaluateOrderedBands(value, threshold, history, currentQuarter)
 
     case 'two-sided':
       return evaluateTwoSided(value, threshold, history)
 
     case 'per-cohort':
-      return evaluatePerCohort(value, threshold, cohort, history)
+      return evaluatePerCohort(value, threshold, cohort, history, currentQuarter)
 
     case 'compound':
-      return evaluateCompound(value, threshold, crossMetrics, history)
+      return evaluateCompound(value, threshold, crossMetrics, history, currentQuarter)
 
     default:
       throw new Error(`Unknown threshold type: ${threshold.type}`)
@@ -62,9 +67,10 @@ function evaluateMetric(value, threshold, options = {}) {
  * @param {number} value - Metric value
  * @param {Object} threshold - Threshold definition
  * @param {Array} history - Historical values
+ * @param {string} [currentQuarter] - Quarter the value belongs to (YYYY-QN); defaults to wall clock
  * @returns {Object} Evaluation result
  */
-function evaluateOrderedBands(value, threshold, history) {
+function evaluateOrderedBands(value, threshold, history, currentQuarter) {
   const { bands, sustainedQuarters } = threshold
   const warnings = []
 
@@ -109,7 +115,8 @@ function evaluateOrderedBands(value, threshold, history) {
       value,
       matchedBand,
       history,
-      sustainedQuarters
+      sustainedQuarters,
+      currentQuarter
     )
     if (!sustained.isSustained) {
       // Meets criteria but not sustained - downgrade to Meets
@@ -123,6 +130,7 @@ function evaluateOrderedBands(value, threshold, history) {
 
   return {
     tier: matchedTier,
+    reason: matchedBand ? matchedBand.reason : undefined,
     warnings: warnings.length > 0 ? warnings : undefined
   }
 }
@@ -189,9 +197,10 @@ function evaluateTwoSided(value, threshold, _history) {
  * @param {Object} threshold - Threshold definition
  * @param {string} cohort - Subject's cohort
  * @param {Array} history - Historical values
+ * @param {string} [currentQuarter] - Quarter the value belongs to (YYYY-QN); defaults to wall clock
  * @returns {Object} Evaluation result
  */
-function evaluatePerCohort(value, threshold, cohort, history) {
+function evaluatePerCohort(value, threshold, cohort, history, currentQuarter) {
   if (!cohort) {
     return {
       tier: TIERS.NOT_INSTRUMENTED,
@@ -212,7 +221,7 @@ function evaluatePerCohort(value, threshold, cohort, history) {
   }
 
   // Recursively evaluate using the cohort-specific threshold
-  return evaluateMetric(value, cohortThreshold, { history })
+  return evaluateMetric(value, cohortThreshold, { history, currentQuarter })
 }
 
 /**
@@ -222,13 +231,14 @@ function evaluatePerCohort(value, threshold, cohort, history) {
  * @param {Object} threshold - Threshold definition
  * @param {Object} crossMetrics - Other metric values
  * @param {Array} history - Historical values
+ * @param {string} [currentQuarter] - Quarter the value belongs to (YYYY-QN); defaults to wall clock
  * @returns {Object} Evaluation result
  */
-function evaluateCompound(value, threshold, crossMetrics, history) {
+function evaluateCompound(value, threshold, crossMetrics, history, currentQuarter) {
   const { baseTier, surpassesRequires } = threshold
 
   // First evaluate the base metric normally
-  const baseResult = evaluateMetric(value, baseTier, { history })
+  const baseResult = evaluateMetric(value, baseTier, { history, currentQuarter })
 
   // If not already at Meets tier, can't achieve Surpasses
   if (baseResult.tier !== TIERS.MEETS) {
@@ -261,7 +271,8 @@ function evaluateCompound(value, threshold, crossMetrics, history) {
           metricValue,
           { min, max },
           crossMetrics[metric]?.history || [],
-          sustainedQuarters
+          sustainedQuarters,
+          currentQuarter
         )
         if (!sustained.isSustained) {
           unmetRequirements.push(
