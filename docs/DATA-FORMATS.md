@@ -1406,6 +1406,67 @@ endpoints; every read path degrades cleanly without them.
 
 ---
 
+## SDLC Report Card — `data/sdlc-report-card/metrics.json`
+
+Normalized SDLC report card metrics (ENGPROD-10433 contract, first family: row 24,
+`PCT_ITEMS_WITH_ATTACHED_CASES`). Written by the module's refresh handler from a
+provider selected by `SDLC_METRICS_SOURCE` (`csv` — the committed synthetic fixture —
+today; `snowflake` via ENGPROD-10509 later). The stored file is pure normalized data;
+the `GET /data` endpoint enriches each row with its rubric tier at serve time.
+
+The ENGPROD-10573 ticket calls the staleness field `data_as_of`; the stored key is
+`dataAsOf` per this repo's camelCase convention.
+
+```json
+{
+  "fetchedAt": "2026-12-09T14:03:11.000Z",
+  "source": "synthetic",
+  "dataAsOf": "2026-09-30",
+  "metrics": [
+    {
+      "metricId": "PCT_ITEMS_WITH_ATTACHED_CASES",
+      "scopeType": "project",
+      "scopeId": "RHEL",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2026-09-30",
+      "unit": "bugs",
+      "value": 0.131579,
+      "numerator": 35,
+      "denominator": 266
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `fetchedAt` | ISO string \| null | Time of the most recent successful refresh |
+| `source` | string | Provenance flag: `synthetic` \| `preprod` \| `prod` — a view must not present a non-`prod` number as live |
+| `dataAsOf` | `YYYY-MM-DD` | Latest `periodEnd` across rows — the most recent date the data describes (the ticket's `data_as_of`) |
+| `metrics[].metricId` | string | Stable metric identifier, matching the mart's `METRIC_ID` |
+| `metrics[].scopeType` | string | `project` (closest proxy for the row's team altitude in the source mart) |
+| `metrics[].scopeId` | string | Jira project name |
+| `metrics[].periodStart` / `periodEnd` | `YYYY-MM-DD` | Quarter-grain period bounds |
+| `metrics[].unit` | string | `bugs` |
+| `metrics[].value` | number | `numerator / denominator`, 0–1, rounded to 6 dp (maps the mart's `METRIC_VALUE`) |
+| `metrics[].numerator` | integer | Bugs with at least one SFDC case attached in the period |
+| `metrics[].denominator` | integer | Bugs active in the period |
+
+`GET /api/modules/sdlc-report-card/data` returns this document with each row
+additionally carrying `tier` (rubric evaluation of `value` in 0–100 percent units —
+see `modules/sdlc-report-card/server/rubric/thresholds.js`), and optionally
+`tierReason` / `tierWarnings`.
+
+The committed synthetic source fixture lives at
+`modules/sdlc-report-card/fixtures/pct_items_with_attached_cases.csv`, matching the
+preprod `HPORGPULSE_DB.MARTS.PCT_ITEMS_WITH_ATTACHED_CASES` DDL column for column;
+swapping in a real export is a file replacement. It is source, not application data,
+and is deliberately not managed by `readFromStorage`/`writeToStorage` — only the
+`metrics.json` output is. There is no `fixtures/sdlc-report-card/` demo seed: in demo
+mode `GET /data` auto-refreshes deterministically from the committed CSV.
+
+---
+
 ## Fixture Rules
 
 The `fixtures/` directory provides read-only demo data used when `DEMO_MODE=true`.
