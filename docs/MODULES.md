@@ -36,10 +36,10 @@ Tools landing block adds home cards for Refine and Bug Pipeline through the shar
 Integration tests are in `tests/integration/hp-automation-<section>.spec.js`, all tagged
 `@hp-automation`, so `make test-module MODULE=hp-automation` runs them together.
 
-The **Refine** page tracks OCPBUGS and CNTRLPLANE issues with
+The **Refine** page tracks OCPBUGS, CNTRLPLANE, ROX, and ARO issues with
 Chai's `refined-by-agent` label, separately from the solve queue. It has its own Jira
 client, API scopes, refresh job, and cached snapshot.
-Below the Total refined, OCPBUGS, and CNTRLPLANE summary cards, the view builds
+Below the Total refined, OCPBUGS, CNTRLPLANE, ROX, and ARO summary cards, the view builds
 selectable boxes from the distinct Jira component names in the
 loaded snapshot, sorted alphabetically, plus **All Teams** and a **No component**
 box when needed. Each box shows counters for total issues, `SOLVE`, `CLOSE`,
@@ -74,7 +74,7 @@ still keeps its own copies of the Refine view's component box, disposition, and 
 helpers, and of the server's backport label pattern, from when the two were separate
 modules; keep both copies in sync.
 The view shows how refined OCPBUGS issues move
-through Chai's solve and backport stages. It leaves out CNTRLPLANE issues and
+through Chai's solve and backport stages. It leaves out CNTRLPLANE, ROX, and ARO issues and
 issues labeled `chai-backport`; backport clones count through their original
 issue's `backports`. The guide view (`client/pipeline/views/GuideView.vue`) shows the **How the
 pipeline works** guide (`client/pipeline/components/PipelineGuide.vue`), which links the canonical self-driven bug backlog docs

@@ -15,14 +15,14 @@
       <button class="rounded-lg bg-primary-600 px-4 py-2 text-white hover:bg-primary-700" @click="load">Retry</button>
     </div>
     <template v-else>
-      <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="refinement-project-totals">
+      <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="refinement-project-totals">
         <div v-for="metric in metrics" :key="metric.label" class="rounded-lg border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
           <p class="text-3xl font-bold text-primary-600 dark:text-primary-400">{{ metric.value }}</p>
           <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ metric.label }}</p>
         </div>
       </div>
 
-      <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Boxes follow Jira components across OCPBUGS and CNTRLPLANE. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.</p>
+      <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.</p>
       <div class="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2" role="group" aria-label="Filter by component">
         <button
           v-for="team in teamCards"
@@ -54,8 +54,7 @@
           <label for="refinement-project">Project</label>
           <select id="refinement-project" v-model="project" class="mt-1 block rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-gray-800">
             <option value="">All projects</option>
-            <option value="OCPBUGS">OCPBUGS</option>
-            <option value="CNTRLPLANE">CNTRLPLANE</option>
+            <option v-for="key in PROJECTS" :key="key" :value="key">{{ key }}</option>
           </select>
         </div>
         <label class="min-w-0 text-sm text-gray-600 dark:text-gray-300">
@@ -67,7 +66,7 @@
 
       <div class="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         <h3 class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">Refined bugs ({{ filteredIssues.length }})</h3>
-        <p v-if="issues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No issues with the refined-by-agent label were found in OCPBUGS or CNTRLPLANE.</p>
+        <p v-if="issues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No issues with the refined-by-agent label were found in OCPBUGS, CNTRLPLANE, ROX, or ARO.</p>
         <p v-else-if="filteredIssues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No refined bugs match your filters.</p>
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-sm">
@@ -120,6 +119,8 @@ import { useComponentFilter } from '../composables/useComponentFilter.js'
 import { useSortableRows } from '../composables/useSortableRows.js'
 import { DISPOSITION_COUNTERS, collator, componentsForIssue, dispositionClasses, dispositionLabel, dispositionTitle, dispositionValue, formatDate } from '../utils/issues.js'
 
+// The projects the server's refinement query covers (server/refine/jira/refinement.js), in summary card order.
+const PROJECTS = ['OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO']
 const { data, loading, error, load } = useRefinement()
 const project = ref('')
 const search = ref('')
@@ -150,8 +151,7 @@ const teamCards = computed(() => teamOptions.value.map(team => {
 const teamIssues = computed(() => issuesForTeam(selectedTeam.value))
 const metrics = computed(() => [
   { label: 'Total refined', value: teamIssues.value.length },
-  { label: 'OCPBUGS', value: teamIssues.value.filter(issue => issue.project === 'OCPBUGS').length },
-  { label: 'CNTRLPLANE', value: teamIssues.value.filter(issue => issue.project === 'CNTRLPLANE').length }
+  ...PROJECTS.map(key => ({ label: key, value: teamIssues.value.filter(issue => issue.project === key).length }))
 ])
 const filteredIssues = computed(() => {
   const query = search.value.trim().toLowerCase()
