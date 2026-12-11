@@ -239,6 +239,23 @@ describe('AgentContent', () => {
     expect(wrapper.text()).not.toContain('HyperShift bug')
   })
 
+  it('filters ROX Jira issues into ACS and ARO Jira issues into ARO', async () => {
+    const issues = [
+      { key: 'ROX-42', summary: 'ACS Jira issue', status: 'New', agentState: 'new', processed: false, components: ['Central'] },
+      { key: 'ARO-42', summary: 'ARO Jira issue', status: 'New', agentState: 'new', processed: false, components: ['ARO HCP'] }
+    ]
+    const wrapper = mount(AgentContent, {
+      props: { agentData: { ...sampleData, issues: [...sampleData.issues, ...issues] } }
+    })
+    for (const [label, key, other] of [['ACS', 'ROX-42', 'ARO-42'], ['ARO', 'ARO-42', 'ROX-42']]) {
+      const button = wrapper.findAll('button').find(b => b.text().startsWith(label))
+      await button.trigger('click')
+      expect(button.findAll('.text-xl').map(n => n.text())).toEqual(['1', '0', '0', '—'])
+      expect(wrapper.find(`a[href="https://redhat.atlassian.net/browse/${key}"]`).exists()).toBe(true)
+      expect(wrapper.find(`a[href="https://redhat.atlassian.net/browse/${other}"]`).exists()).toBe(false)
+    }
+  })
+
   describe('OAPE team', () => {
     async function selectTeam(wrapper, label) {
       const button = wrapper.findAll('button').find(b => b.text().startsWith(label))
