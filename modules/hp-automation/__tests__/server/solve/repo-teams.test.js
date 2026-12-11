@@ -27,8 +27,18 @@ describe('REPO_TEAMS', () => {
 
   it('fully qualifies every repo under its GitHub org', () => {
     for (const { repo } of REPO_TEAMS) {
-      expect(repo).toMatch(/^(?:openshift(?:-online)?|package-operator|terraform-redhat)\/[a-z0-9][a-z0-9._-]*$/)
+      expect(repo).toMatch(/^(?:openshift(?:-online)?|package-operator|terraform-redhat|stackrox|ComplianceAsCode|Azure)\/[A-Za-z0-9][A-Za-z0-9._-]*$/)
     }
+  })
+
+  it('wires the ACS and ARO repos to their teams and leaves shared repos alone', () => {
+    expect(TEAM_REPOS.acs).toEqual(['stackrox/stackrox', 'ComplianceAsCode/compliance-operator'])
+    expect(TEAM_REPOS.aro).toEqual(['Azure/ARO-HCP', 'Azure/ARO-RP', 'openshift-online/aro-hcp-clusters-service'])
+    for (const team of ['acs', 'aro']) {
+      for (const repo of TEAM_REPOS[team]) expect(REPO_TEAM_BY_NAME[repo]).toBe(team)
+    }
+    expect(REPO_TEAM_BY_NAME['openshift/hypershift']).toBe('hypershift')
+    expect(AGENT_REPOS).not.toContain('openshift/release')
   })
 
   it('maps every repo back to its team', () => {

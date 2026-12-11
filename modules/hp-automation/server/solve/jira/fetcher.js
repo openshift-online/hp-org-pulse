@@ -9,7 +9,9 @@ const PROJECTS = [
   'OKD',                                             // OKD
   'MULTIARCH',                                       // Multi Architecture
   'METAL',                                           // Metal Platform
-  'SPLAT', 'OPCT'                                    // SPLAT
+  'SPLAT', 'OPCT',                                   // SPLAT
+  'ROX',                                             // Advanced Cluster Security
+  'ARO'                                              // Azure Red Hat OpenShift
 ];
 const AGENT_LABEL = 'issue-for-agent';
 const PROCESSED_LABEL = 'agent-processed';

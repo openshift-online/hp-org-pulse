@@ -83,6 +83,27 @@ test.describe('Jira Solve Agent Module @hp-automation', () => {
     expect(page.errors).toHaveLength(0)
   })
 
+  test('offers ACS and ARO team filters for ROX and ARO tickets', async ({ page }) => {
+    await page.route('**/api/modules/hp-automation/solve/data', async route => {
+      const response = await route.fetch()
+      const data = await response.json()
+      const issue = (key, summary) => ({ key, summary, status: 'New', issueType: 'Bug', priority: 'Normal', labels: ['issue-for-agent'], components: [], assignee: null, agentState: 'new', processed: false })
+      await route.fulfill({ response, json: { ...data, issues: [...data.issues, issue('ROX-42', 'Example ACS issue'), issue('ARO-42', 'Example ARO issue')] } })
+    })
+    await page.goto('/#/hp-automation/solve')
+    await page.waitForLoadState('networkidle')
+
+    for (const [label, key, other, repo] of [['ACS', 'ROX-42', 'ARO-42', 'stackrox/stackrox'], ['ARO', 'ARO-42', 'ROX-42', 'Azure/ARO-HCP']]) {
+      const team = page.getByRole('button', { name: new RegExp(`^${label}`) })
+      await team.hover()
+      await expect(team.getByRole('tooltip')).toContainText(repo)
+      await team.click()
+      await expect(page.getByRole('link', { name: key, exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: other, exact: true })).toHaveCount(0)
+    }
+    expect(page.errors).toHaveLength(0)
+  })
+
   test('filters OAPE projects, OCPBUGS components, and bot PRs', async ({ page }) => {
     await page.goto('/#/hp-automation/solve')
     await page.waitForLoadState('networkidle')

@@ -29,11 +29,11 @@ test.describe('Agentic Bug Refinement @hp-automation', () => {
     expect(page.errors.filter(error => error.type === 'pageerror')).toHaveLength(0)
   })
 
-  test('tracks both projects, includes closed issues, and combines search with project filters', async ({ page }) => {
+  test('tracks all projects, includes closed issues, and combines search with project filters', async ({ page }) => {
     await page.goto('/#/hp-automation/refine')
     const view = page.getByTestId('bug-refinement')
     await expect(view.locator('tbody tr')).toHaveCount(5)
-    await expect(view.locator('.text-3xl')).toHaveText(['5', '3', '2'])
+    await expect(view.locator('.text-3xl')).toHaveText(['5', '3', '2', '0', '0'])
     await expect(view.getByRole('cell', { name: 'Closed', exact: true })).toHaveCount(2)
     await expect(view.getByRole('cell', { name: 'needs-info', exact: true })).toBeVisible()
     await expect(view.getByRole('cell', { name: 'need-human-analysis', exact: true })).toBeVisible()
@@ -46,7 +46,7 @@ test.describe('Agentic Bug Refinement @hp-automation', () => {
     await expect(view.getByRole('cell', { name: 'CNTRLPLANE-10001 (example)', exact: true })).toBeVisible()
     const jiraLink = view.getByRole('link', { name: 'View matching issues in Jira', exact: true })
     const searchUrl = new URL(await jiraLink.getAttribute('href'))
-    expect(searchUrl.searchParams.get('jql')).toBe('project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" ORDER BY updated DESC')
+    expect(searchUrl.searchParams.get('jql')).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" ORDER BY updated DESC')
     await expect(jiraLink).toHaveAttribute('target', '_blank')
     await expect(jiraLink).toHaveAttribute('rel', 'noopener noreferrer')
     await view.getByLabel('Project', { exact: true }).selectOption('CNTRLPLANE')
@@ -56,7 +56,32 @@ test.describe('Agentic Bug Refinement @hp-automation', () => {
     await expect(view.locator('tbody')).toContainText('CNTRLPLANE-10001')
     await view.getByLabel('Search refined bugs').fill('no matching issue')
     await expect(view.getByText('No refined bugs match your filters.')).toBeVisible()
-    await expect(view.locator('.text-3xl')).toHaveText(['5', '3', '2'])
+    await expect(view.locator('.text-3xl')).toHaveText(['5', '3', '2', '0', '0'])
+    expect(page.errors.filter(error => error.type === 'pageerror')).toHaveLength(0)
+  })
+
+  test('counts ROX and ARO issues in their own project cards and filters them by project', async ({ page }) => {
+    const fixture = require('../../fixtures/bug-refinement/data.json')
+    const rox = { key: 'ROX-10001', summary: 'Scanner shows deleted packages', project: 'ROX', status: 'Review', priority: 'Major', assignee: 'Riley Engineer', components: ['Scanner'], labels: ['refined-by-agent', 'need-human-analysis'], disposition: 'NEED_HUMAN_ANALYSIS', updated: '2026-10-15T06:00:00.000Z' }
+    const aro = { key: 'ARO-10001', summary: 'Clusters service caches every subscription', project: 'ARO', status: 'New', priority: 'Major', assignee: null, components: ['ARO HCP'], labels: ['refined-by-agent'], disposition: 'SOLVE', updated: '2026-10-15T06:30:00.000Z' }
+    await page.route('**/api/modules/hp-automation/refine/data', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...fixture, demo: true, issues: [...fixture.issues, rox, aro] })
+    }))
+    await page.goto('/#/hp-automation/refine')
+    const view = page.getByTestId('bug-refinement')
+    const totals = view.getByTestId('refinement-project-totals')
+    await expect(totals.locator('.text-xs')).toHaveText(['Total refined', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO'])
+    await expect(totals.locator('.text-3xl')).toHaveText(['7', '3', '2', '1', '1'])
+    const components = view.getByRole('group', { name: 'Filter by component', exact: true })
+    await expect(components.getByRole('button', { name: 'Scanner', exact: true }).getByTestId('count-NEED_HUMAN_ANALYSIS')).toHaveText('1')
+    await expect(components.getByRole('button', { name: 'ARO HCP', exact: true }).getByTestId('count-SOLVE')).toHaveText('1')
+    for (const [project, key] of [['ROX', 'ROX-10001'], ['ARO', 'ARO-10001']]) {
+      await view.getByLabel('Project', { exact: true }).selectOption(project)
+      await expect(view.locator('tbody tr td:first-child')).toHaveText([`${key} (example)`])
+    }
+    await expect(totals.locator('.text-3xl')).toHaveText(['7', '3', '2', '1', '1'])
     expect(page.errors.filter(error => error.type === 'pageerror')).toHaveLength(0)
   })
 
@@ -81,7 +106,7 @@ test.describe('Agentic Bug Refinement @hp-automation', () => {
     const mco = teams.getByRole('button', { name: 'Machine Config Operator', exact: true })
     await expect(teams.getByRole('button')).toHaveCount(3)
     const totalsBounds = await view.getByTestId('refinement-project-totals').boundingBox()
-    const note = view.getByText('Boxes follow Jira components across OCPBUGS and CNTRLPLANE. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.', { exact: true })
+    const note = view.getByText('Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.', { exact: true })
     await expect(note).toBeVisible()
     const noteBounds = await note.boundingBox()
     const componentsBounds = await teams.boundingBox()
@@ -101,7 +126,7 @@ test.describe('Agentic Bug Refinement @hp-automation', () => {
     await expect(all).toHaveAttribute('aria-pressed', 'false')
     await expect(view.locator('tbody tr')).toHaveCount(4)
     await expect(view.locator('tbody')).not.toContainText('OCPBUGS-10002')
-    await expect(view.locator('.text-3xl')).toHaveText(['4', '2', '2'])
+    await expect(view.locator('.text-3xl')).toHaveText(['4', '2', '2', '0', '0'])
     await view.getByLabel('Project', { exact: true }).selectOption('OCPBUGS')
     await expect(view.locator('tbody tr')).toHaveCount(2)
     await view.getByLabel('Search refined bugs').fill('configuration')

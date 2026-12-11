@@ -227,7 +227,14 @@ const TEAM_REPOS = {
     'machine-os-images', 'image-customization-controller',
     'openstack-sushy', 'openstack-ironic', 'openstack-ironic-lib',
     'openstack-ironic-python-agent', 'openstack-ironic-inspector'
-  ]
+  ],
+  // ACS and ARO list the repos they own where the bot opens ROX or ARO pull requests.
+  // A repo credits every bot PR to one team, so shared repos that also get them stay
+  // with their current team (openshift/hypershift) or untracked (openshift/release).
+  // Advanced Cluster Security
+  acs: ['stackrox/stackrox', 'ComplianceAsCode/compliance-operator'],
+  // Azure Red Hat OpenShift
+  aro: ['Azure/ARO-HCP', 'Azure/ARO-RP', 'openshift-online/aro-hcp-clusters-service']
 };
 
 const REPO_TEAMS = Object.entries(TEAM_REPOS).flatMap(([team, repos]) =>

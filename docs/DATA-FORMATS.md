@@ -7,7 +7,7 @@ and `fixtures/` directory (demo mode).
 ## Agentic Bug Refinement — `bug-refinement/data.json`
 
 The HP Automation module's Refine page caches issues matching
-`project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent"`, ordered by
+`project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent"`, ordered by
 Jira's `updated` field descending. All Jira statuses are included. The home page's
 **Agentic Bug Refinement** card opens `#/hp-automation/refine`.
 
@@ -125,7 +125,7 @@ when the issue was ever in POST (a pull request was linked) or MODIFIED, or when
 (`jira/invalid-bug`) never moves the issue to POST. `merged` is `true` when it
 was ever in MODIFIED (the pull request merged), so later ON_QA, Verified, or Closed
 transitions keep the outcome. These flags follow the OCPBUGS lifecycle and do not
-identify who authored the pull request; CNTRLPLANE issues do not use these statuses,
+identify who authored the pull request; CNTRLPLANE, ROX, and ARO issues do not use these statuses,
 so `merged` stays `false` and `prPosted` is `true` only for a linked pull request. `backports` lists
 the clones named by `jlp-<branch>:<KEY>` labels on the original issue, in label
 order. Clones inherit `refined-by-agent`, so each entry copies the clone's

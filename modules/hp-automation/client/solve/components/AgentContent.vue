@@ -315,6 +315,8 @@ const TEAMS = [
       'vcf-migration-operator'
     ]
   },
+  { key: 'acs', label: 'ACS', projectPrefixes: ['ROX'] },
+  { key: 'aro', label: 'ARO', projectPrefixes: ['ARO'] },
 ];
 
 // Table columns, in render order. Each `key` matches a SORTERS entry, so the

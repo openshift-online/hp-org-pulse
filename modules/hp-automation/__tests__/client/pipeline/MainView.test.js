@@ -24,7 +24,9 @@ const pipeline = [
   issue('OCPBUGS-4', { disposition: 'NEEDS_INFO', updated: '2026-10-21T08:00:00.000Z' }),
   issue('OCPBUGS-5', { components: ['Networking'], updated: '2026-10-23T08:00:00.000Z' }),
   issue('OCPBUGS-9', { disposition: null, status: 'Verified', merged: true, prPosted: true, labels: ['refined-by-agent', 'chai-backport'] }),
-  issue('CNTRLPLANE-1', { project: 'CNTRLPLANE' })
+  issue('CNTRLPLANE-1', { project: 'CNTRLPLANE' }),
+  issue('ROX-1', { project: 'ROX' }),
+  issue('ARO-1', { project: 'ARO' })
 ]
 
 function rates(card) {
@@ -90,7 +92,7 @@ describe('Agentic Bug Pipeline', () => {
     expect(wrapper.find('[data-testid="pipeline-refresh-needed"]').exists()).toBe(false)
   })
 
-  it('computes component percentages with counts and excludes CNTRLPLANE and backport clones', async () => {
+  it('computes component percentages with counts and excludes CNTRLPLANE, ROX, ARO, and backport clones', async () => {
     apiRequest.mockResolvedValue({ jiraHost: 'https://jira.example.com', issues: pipeline })
     const wrapper = mount(PipelineView)
     await flushPromises()
@@ -105,6 +107,8 @@ describe('Agentic Bug Pipeline', () => {
     expect(wrapper.text()).toContain('Refined bugs (5)')
     expect(wrapper.findAll('tbody > tr').map(row => row.get('td').text())).toEqual(['OCPBUGS-5', 'OCPBUGS-2', 'OCPBUGS-4', 'OCPBUGS-1', 'OCPBUGS-3'])
     expect(wrapper.get('tbody').text()).not.toContain('CNTRLPLANE-1')
+    expect(wrapper.get('tbody').text()).not.toContain('ROX-1')
+    expect(wrapper.get('tbody').text()).not.toContain('ARO-1')
     expect(wrapper.get('tbody').text()).toContain('Unknown')
 
     await wrapper.get('button[aria-label="HyperShift"]').trigger('click')

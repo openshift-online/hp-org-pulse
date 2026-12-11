@@ -1,9 +1,12 @@
 const { fetchAllJqlResults } = require('../../../../../shared/server/jira')
 
-const REFINEMENT_JQL = 'project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" ORDER BY updated DESC'
+// The Refine view (client/refine/views/MainView.vue) lists the same projects; keep both in sync.
+const PROJECTS = ['OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO']
+const SCOPE = `project IN (${PROJECTS.join(', ')}) AND labels = "refined-by-agent"`
+const REFINEMENT_JQL = `${SCOPE} ORDER BY updated DESC`
 // The OpenShift bug lifecycle moves an issue to POST when a pull request is linked and to MODIFIED when it merges.
-const PR_POSTED_JQL = 'project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" AND status WAS POST'
-const MERGED_JQL = 'project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" AND status WAS MODIFIED'
+const PR_POSTED_JQL = `${SCOPE} AND status WAS POST`
+const MERGED_JQL = `${SCOPE} AND status WAS MODIFIED`
 // Backport clones are recorded on the original issue as jlp-<branch>:<clone key> labels.
 const BACKPORT_LABEL = /^jlp-([^:]+):([A-Z][A-Z0-9]+-\d+)$/
 const PULL_REQUEST_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/i

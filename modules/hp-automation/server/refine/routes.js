@@ -33,7 +33,7 @@ module.exports = function registerRefinementRoutes(router, context, jira) {
    * /api/modules/hp-automation/refine/data:
    *   get:
    *     tags: [Agentic Bug Refinement]
-   *     summary: Get OCPBUGS and CNTRLPLANE issues labeled refined-by-agent
+   *     summary: Get OCPBUGS, CNTRLPLANE, ROX, and ARO issues labeled refined-by-agent
    *     description: Returns cached issues with dispositions from the newest saved refine:v1 comment, pull request and merge flags from Jira status history, pull request links for SOLVE issues, linked backports, and a timeline of every saved assessment, status transition, and workflow label change with who made it. Fetches from Jira on the first request when no snapshot exists. Includes a demo flag and the exact Jira search URL.
    *     responses:
    *       200:

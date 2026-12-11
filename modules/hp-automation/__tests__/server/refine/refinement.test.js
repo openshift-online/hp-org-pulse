@@ -35,13 +35,13 @@ describe('agentic bug refinement', () => {
     expect(router.post).toHaveBeenCalledWith('/refresh', context.requireAdmin, expect.any(Function), expect.any(Function))
   })
 
-  it('uses the label and both projects and follows Jira cursor pagination', async () => {
+  it('uses the label and all tracked projects and follows Jira cursor pagination', async () => {
     const jiraRequest = vi.fn()
       .mockResolvedValueOnce({ issues: [{ key: 'OCPBUGS-1', fields: { summary: 'First', labels: ['refined-by-agent'] } }], isLast: false, nextPageToken: 'page-two' })
       .mockResolvedValueOnce({ issues: [{ key: 'CNTRLPLANE-2', fields: { status: { name: 'Closed' } } }], isLast: true })
       .mockResolvedValue({ comments: [], total: 0 })
     const issues = await fetchRefinedIssues(jiraRequest)
-    expect(REFINEMENT_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" ORDER BY updated DESC')
+    expect(REFINEMENT_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" ORDER BY updated DESC')
     const firstQuery = new URL(jiraRequest.mock.calls[0][0], 'https://jira.example.com').searchParams
     expect(firstQuery.get('jql')).toBe(REFINEMENT_JQL)
     expect(firstQuery.get('fields')).not.toContain('comment')
@@ -205,8 +205,8 @@ describe('agentic bug refinement', () => {
       }[query.get('jql')]
     })
     const issues = await fetchRefinedIssues(jiraRequest)
-    expect(PR_POSTED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" AND status WAS POST')
-    expect(MERGED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE) AND labels = "refined-by-agent" AND status WAS MODIFIED')
+    expect(PR_POSTED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" AND status WAS POST')
+    expect(MERGED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" AND status WAS MODIFIED')
     expect(issues.map(({ key, prPosted, merged, backports }) => ({ key, prPosted, merged, backports }))).toEqual([
       { key: 'OCPBUGS-1', prPosted: true, merged: true, backports: [
         { key: 'OCPBUGS-2', branch: 'release-4.22', status: 'POST', prPosted: true, merged: false },
