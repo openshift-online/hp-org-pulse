@@ -1038,8 +1038,11 @@ or CLOSED do not lose the successful merge outcome.
 Per-repository counts of pull requests (any state) carrying each Chai risk assessment
 label: `chai-risk-assessment/low`, `chai-risk-assessment/moderate`, and
 `chai-risk-assessment/critical`. Chai applies exactly one label per PR, for its latest
-commit. Totals and shares are not stored; `GET /api/modules/hp-automation/risk/data`
-computes them from these counts.
+commit. Each refresh uses the fixed `REPOS` list in
+[`risk-labels.js`](../modules/hp-automation/server/risk/github/risk-labels.js).
+Review the list periodically and add repositories with confirmed assessments.
+The API computes totals and shares from these counts at
+`GET /api/modules/hp-automation/risk/data`.
 
 ```json
 {

@@ -20,12 +20,17 @@ test.describe('Agentic Risk Assessment Module @hp-automation', () => {
 
     // Fixture rows, most assessed PRs first.
     const rows = view.getByTestId('risk-repo-row')
-    await expect(rows).toHaveCount(5)
+    await expect(rows).toHaveCount(8)
     await expect(rows.first()).toContainText('openshift/hypershift')
     await expect(rows.first()).toContainText('78')
     await expect(rows.first()).toContainText('54%')
+    await expect(rows.filter({ hasText: 'openshift/oc-mirror' }).getByRole('link', { name: '3', exact: true })).toBeVisible()
+    await expect(rows.filter({ hasText: 'openshift-eng/hp-weekly-status' }).getByRole('link', { name: '24', exact: true })).toBeVisible()
+    await expect(rows.filter({ hasText: 'openshift/cluster-baremetal-operator' }).getByRole('link', { name: '6', exact: true })).toBeVisible()
     await expect(rows.last()).toContainText('No assessed PRs')
-    await expect(view.getByTestId('risk-totals-row')).toContainText('All repositories')
+    const totals = view.getByTestId('risk-totals-row')
+    await expect(totals).toContainText('All repositories')
+    await expect(totals.getByRole('cell', { name: '168', exact: true })).toBeVisible()
 
     expect(page.errors).toHaveLength(0)
   })

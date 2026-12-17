@@ -16,6 +16,7 @@ const RISK_LEVELS = ['low', 'moderate', 'critical']
 
 const REPOS = [
   'openshift/cluster-api-provider-aws',
+  'openshift/cluster-baremetal-operator',
   'openshift/cluster-etcd-operator',
   'openshift/cluster-ingress-operator',
   'openshift/cluster-kube-apiserver-operator',
@@ -26,8 +27,10 @@ const REPOS = [
   'openshift/installer',
   'openshift/lvm-operator',
   'openshift/machine-config-operator',
+  'openshift/oc-mirror',
   'openshift/topolvm',
-  'openshift/windows-machine-config-operator'
+  'openshift/windows-machine-config-operator',
+  'openshift-eng/hp-weekly-status'
 ]
 
 function riskLabel(level) {

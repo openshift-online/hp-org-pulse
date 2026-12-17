@@ -10,19 +10,23 @@ const {
 } = require('../../../server/risk/github/risk-labels')
 
 describe('risk assessment label counts', () => {
-  it('tracks the requested OpenShift repositories', () => {
-    expect(REPOS).toHaveLength(13)
-    expect(REPOS).toContain('openshift/hypershift')
-    expect(REPOS).toContain('openshift/windows-machine-config-operator')
+  it('tracks the confirmed repositories in both organizations', () => {
+    expect(REPOS).toEqual(expect.arrayContaining([
+      'openshift/hypershift',
+      'openshift/windows-machine-config-operator',
+      'openshift/cluster-baremetal-operator',
+      'openshift/oc-mirror',
+      'openshift-eng/hp-weekly-status'
+    ]))
   })
 
   it('builds one aliased search per repo and risk level', () => {
     expect(searchQuery('openshift/installer', 'critical')).toBe('repo:openshift/installer is:pr label:chai-risk-assessment/critical')
 
-    const query = buildCountsQuery(['openshift/a', 'openshift/b'])
+    const query = buildCountsQuery(['openshift/installer', 'openshift-eng/hp-weekly-status'])
     expect(query.match(/search\(/g)).toHaveLength(6)
-    expect(query).toContain('r0_low: search(query: "repo:openshift/a is:pr label:chai-risk-assessment/low"')
-    expect(query).toContain('r1_critical: search(query: "repo:openshift/b is:pr label:chai-risk-assessment/critical"')
+    expect(query).toContain('r0_low: search(query: "repo:openshift/installer is:pr label:chai-risk-assessment/low"')
+    expect(query).toContain('r1_critical: search(query: "repo:openshift-eng/hp-weekly-status is:pr label:chai-risk-assessment/critical"')
   })
 
   it('maps aliased issue counts back to repos', async () => {
