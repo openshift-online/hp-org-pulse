@@ -1,5 +1,6 @@
 {
   "agentic-tools": true,
   "team-tracker": true,
-  "hp-automation": true
+  "hp-automation": true,
+  "sdlc-report-card": true
 }

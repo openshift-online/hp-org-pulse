@@ -166,5 +166,22 @@ module.exports = {
     _defects: [
       'Row 16-17: Surpasses floor (90) is below Meets ceiling (94) - bands overlap'
     ]
+  },
+
+  // Row 24: Percent of quality & security items with at least one attached SFDC case.
+  // Lower is better. Surpasses is a stricter sustained band (< 1% for 3+ consecutive
+  // quarters), not "Meets, sustained". Percent units (0-100); the tiering layer
+  // converts the 0-1 ratio from metrics.json before evaluating.
+  'pct-items-with-attached-cases': {
+    type: 'ordered-bands',
+    sourceRow: 24,
+    description: 'Percent of quality & security items with attached cases (lower is better)',
+    bands: [
+      { tier: 'Does Not Meet Expectations', min: 5, reason: 'Quality leaking into customer experience' },
+      { tier: 'Meets Some Expectations', min: 3, max: 5 },
+      { tier: 'Meets Expectations', min: 1, max: 2.99 },
+      { tier: 'Surpasses', max: 0.99 }
+    ],
+    sustainedQuarters: 3
   }
 }

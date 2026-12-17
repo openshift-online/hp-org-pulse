@@ -18,6 +18,8 @@ const ALLOWED = new Set([
   'PROXY_AUTH_SECRET',
   // Same domain rewrite used by platform role matching (core role-store)
   'AUTH_EMAIL_DOMAIN',
+  // SDLC Report Card metrics provider selection (csv|snowflake) — non-secret config
+  'SDLC_METRICS_SOURCE',
 ])
 
 module.exports = {
