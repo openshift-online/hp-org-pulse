@@ -28,6 +28,50 @@ npm dependency and symlinked into the workspace by `npm run setup`.
 
 See `docs/MODULES.md` for the module development guide.
 
+## Pull Request Risk Assessment
+
+Use the [standard PR risk assessment rubric](https://github.com/openshift-eng/ai-helpers/blob/4baa34dfd65094ec8e4381821e4367a76eeef45e/plugins/openshift-developer/skills/pr-risk-assessment/SKILL.md)
+with the deployment paths and failure modes below.
+
+- **How changes ship.** Konflux builds separate HP frontend and backend images
+  on matching pushes to `main`. ArgoCD deploys the images to OpenShift. PR runs
+  produce temporary validation images. Check each run's path filters, source
+  revision, and output image. A push filter can let one image advance while the
+  other stays stale. Trace what runs together after rollout.
+  [Konflux pipelines](.tekton/) · [Image definitions](deploy/)
+- **Core and dependency updates.** Local setup uses the locked `@org-pulse/core`
+  npm package. Production inherits Core's server, storage, and auth from the
+  backend image and builds the UI in the Core frontend builder. Check the
+  resolved Core version against the backend base and both frontend base tags.
+  Trace upstream changes through HP module and platform contracts. For other
+  dependency or lockfile changes, check where the package is actually installed,
+  including Dockerfile installs such as Mermaid. A dev-only update with no
+  effect on shipped artifacts can be Low. A Core regression that prevents
+  startup or sign-in for existing users can be Critical.
+- **Existing routes, refresh jobs, and stored data.** Trace module manifests and
+  platform contributions to their registered routes, admin and API-token scope
+  checks, refresh jobs, and exported files. HP Automation sections share a module
+  context and export hook. Bug Pipeline reads Refine's snapshot, so changes to
+  Refine's saved data also affect Pipeline. Check existing bookmarks and API
+  callers, old PVC data, and what a failed refresh leaves behind. Exposure of
+  protected data, loss of access across the app, or destructive writes to shared
+  data can be Critical.
+  [Module guide](docs/MODULES.md) · [Platform guide](docs/PLATFORM.md) · [Data formats](docs/DATA-FORMATS.md)
+- **Reporting and external sources.** Jira project and label filters, GitHub
+  repository mappings, deduplication, and SDLC scoring thresholds can change
+  reported totals, team attribution, or scores on the next refresh or read.
+  Check which views consume the result and how they represent stale, missing,
+  or synthetic data. A reporting change confined to one dashboard is typically
+  Moderate. The PR Risk Assessment view counts labels produced by Chai.
+  [HP Automation](modules/hp-automation/) · [SDLC Report Card](modules/sdlc-report-card/)
+- **Cyborg roster snapshots.** The standalone Python exporter has its own image.
+  An external publication step supplies Core with a complete roster.
+  Check scope, stable UID normalization, freshness, rejection of partial data,
+  and which person-level fields are emitted or logged. A snapshot that replaces
+  a valid roster with incomplete or out-of-scope data, or exposes person-level
+  data beyond its authorized audience, can be Critical.
+  [Exporter contract](exporter/README.md#snapshot-behavior)
+
 ## Hard Constraints
 
 These are non-negotiable. Every PR should be checked against them.
