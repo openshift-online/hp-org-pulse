@@ -3,8 +3,11 @@
   "repos": [
     { "repo": "openshift/hypershift", "counts": { "low": 25, "moderate": 42, "critical": 11 } },
     { "repo": "openshift/installer", "counts": { "low": 12, "moderate": 18, "critical": 4 } },
+    { "repo": "openshift-eng/hp-weekly-status", "counts": { "low": 20, "moderate": 1, "critical": 3 } },
     { "repo": "openshift/machine-config-operator", "counts": { "low": 9, "moderate": 6, "critical": 3 } },
+    { "repo": "openshift/cluster-baremetal-operator", "counts": { "low": 5, "moderate": 0, "critical": 1 } },
     { "repo": "openshift/cluster-network-operator", "counts": { "low": 3, "moderate": 2, "critical": 0 } },
+    { "repo": "openshift/oc-mirror", "counts": { "low": 2, "moderate": 1, "critical": 0 } },
     { "repo": "openshift/topolvm", "counts": { "low": 0, "moderate": 0, "critical": 0 } }
   ]
 }
