@@ -13,5 +13,13 @@
   },
   "server": {
     "entry": "./server/index.js"
+  },
+  "export": {
+    "files": [
+      {
+        "path": "sdlc-report-card/metrics.json",
+        "notes": "Normalized quarterly pct-items-with-attached-cases metrics per Jira project with provenance (source, dataAsOf); no PII"
+      }
+    ]
   }
 }
