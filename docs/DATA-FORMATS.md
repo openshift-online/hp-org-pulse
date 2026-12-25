@@ -6,10 +6,18 @@ and `fixtures/` directory (demo mode).
 
 ## Agentic Bug Refinement — `bug-refinement/data.json`
 
-The HP Automation module's Refine page caches issues matching
-`project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent"`, ordered by
-Jira's `updated` field descending. All Jira statuses are included. The home page's
-**Agentic Bug Refinement** card opens `#/hp-automation/refine`.
+The HP Automation module's Refine page caches issues matching this JQL, ordered by
+Jira's `updated` field descending:
+
+```text
+(project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) OR (project IN (USHIFT, OCPEDGE) AND issuetype = Bug))
+AND labels = "refined-by-agent"
+```
+
+USHIFT and OCPEDGE also hold stories and epics, so only their Bug issues are included,
+from every component; the other projects include every issue type. All Jira statuses
+are included. The home page's **Agentic Bug Refinement** card opens
+`#/hp-automation/refine`.
 
 ```json
 {
@@ -125,8 +133,9 @@ when the issue was ever in POST (a pull request was linked) or MODIFIED, or when
 (`jira/invalid-bug`) never moves the issue to POST. `merged` is `true` when it
 was ever in MODIFIED (the pull request merged), so later ON_QA, Verified, or Closed
 transitions keep the outcome. These flags follow the OCPBUGS lifecycle and do not
-identify who authored the pull request; CNTRLPLANE, ROX, and ARO issues do not use these statuses,
-so `merged` stays `false` and `prPosted` is `true` only for a linked pull request. `backports` lists
+identify who authored the pull request. Issues in projects whose workflows do not use
+these statuses, such as CNTRLPLANE, ROX, and ARO, keep `merged` `false`, and `prPosted`
+is `true` for them only when a pull request is linked. `backports` lists
 the clones named by `jlp-<branch>:<KEY>` labels on the original issue, in label
 order. Clones inherit `refined-by-agent`, so each entry copies the clone's
 `status`, `prPosted`, and `merged` from the same snapshot; all three are `null` when

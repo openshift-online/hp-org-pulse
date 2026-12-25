@@ -17,7 +17,7 @@ describe('Agentic Bug Refinement', () => {
     expect(wrapper.text()).toContain('Loading refined bugs')
     await flushPromises()
     expect(apiRequest).toHaveBeenCalledWith('/modules/hp-automation/refine/data')
-    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['5', '3', '2', '0', '0'])
+    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['5', '3', '2', '0', '0', '0', '0'])
     expect(wrapper.findAll('tbody tr')).toHaveLength(5)
     expect(wrapper.findAll('th')).toHaveLength(9)
     expect(wrapper.findAll('tbody tr')[2].findAll('td')[2].text()).toBe('Machine Config Operator')
@@ -51,7 +51,7 @@ describe('Agentic Bug Refinement', () => {
     await wrapper.get('input').setValue('SAM')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.get('tbody').text()).toContain('CNTRLPLANE-10001')
-    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['5', '3', '2', '0', '0'])
+    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['5', '3', '2', '0', '0', '0', '0'])
     await wrapper.get('input').setValue('missing')
     expect(wrapper.text()).toContain('No refined bugs match your filters.')
   })
@@ -63,17 +63,38 @@ describe('Agentic Bug Refinement', () => {
     const wrapper = mount(RefinementView)
     await flushPromises()
     const totals = wrapper.get('[data-testid="refinement-project-totals"]')
-    expect(totals.findAll('.text-xs').map(label => label.text())).toEqual(['Total refined', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO'])
-    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '1', '1'])
-    expect(wrapper.findAll('option').map(option => option.text())).toEqual(['All projects', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO'])
-    expect(wrapper.text()).toContain('Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO.')
+    expect(totals.findAll('.text-xs').map(label => label.text())).toEqual(['Total refined', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO', 'USHIFT', 'OCPEDGE'])
+    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '1', '1', '0', '0'])
+    expect(wrapper.findAll('option').map(option => option.text())).toEqual(['All projects', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO', 'USHIFT', 'OCPEDGE'])
+    expect(wrapper.text()).toContain('Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO issues and USHIFT and OCPEDGE bugs.')
     expect(wrapper.get('button[aria-label="Scanner"] [data-testid="count-NEED_HUMAN_ANALYSIS"]').text()).toBe('1')
     expect(wrapper.get('button[aria-label="ARO HCP"] [data-testid="count-SOLVE"]').text()).toBe('1')
     for (const [project, key] of [['ROX', 'ROX-10001'], ['ARO', 'ARO-10001']]) {
       await wrapper.get('select').setValue(project)
       expect(wrapper.findAll('tbody tr').map(row => row.findAll('td')[0].text())).toEqual([key])
     }
-    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '1', '1'])
+    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '1', '1', '0', '0'])
+  })
+
+  it('counts USHIFT and OCPEDGE bugs from any component in their own project cards without narrowing other projects', async () => {
+    const ushift = { key: 'USHIFT-10001', summary: 'Example MicroShift service restarts after upgrade', project: 'USHIFT', status: 'New', priority: 'Major', assignee: null, components: ['Example Edge component'], labels: ['refined-by-agent', 'needs-info'], disposition: 'NEEDS_INFO', updated: '2026-10-15T06:10:00.000Z' }
+    const ocpedge = { key: 'OCPEDGE-10001', summary: 'Example edge node keeps a stale lease', project: 'OCPEDGE', status: 'Closed', priority: 'Minor', assignee: 'Casey Engineer', components: [], labels: ['refined-by-agent'], disposition: 'CLOSE', updated: '2026-10-15T06:20:00.000Z' }
+    apiRequest.mockResolvedValue({ ...fixture, jiraHost: 'https://jira.example.com', issues: [...fixture.issues, ushift, ocpedge] })
+    const wrapper = mount(RefinementView)
+    await flushPromises()
+    const totals = wrapper.get('[data-testid="refinement-project-totals"]')
+    expect(totals.findAll('.text-xs').map(label => label.text())).toEqual(['Total refined', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO', 'USHIFT', 'OCPEDGE'])
+    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '0', '0', '1', '1'])
+    expect(wrapper.findAll('option').map(option => option.text())).toEqual(['All projects', 'OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO', 'USHIFT', 'OCPEDGE'])
+    expect(wrapper.findAll('button[aria-pressed]').map(card => card.attributes('aria-label'))).toEqual(['All Teams', 'Example Edge component', 'HyperShift', 'Machine Config Operator', 'No component'])
+    expect(wrapper.get('button[aria-label="Example Edge component"] [data-testid="count-NEEDS_INFO"]').text()).toBe('1')
+    expect(wrapper.get('button[aria-label="No component"] [data-testid="count-CLOSE"]').text()).toBe('1')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(7)
+    for (const [project, keys] of [['USHIFT', ['USHIFT-10001']], ['OCPEDGE', ['OCPEDGE-10001']], ['OCPBUGS', ['OCPBUGS-10001', 'OCPBUGS-10002', 'OCPBUGS-10003']], ['CNTRLPLANE', ['CNTRLPLANE-10001', 'CNTRLPLANE-10002']]]) {
+      await wrapper.get('select').setValue(project)
+      expect(wrapper.findAll('tbody tr').map(row => row.findAll('td')[0].text())).toEqual(keys)
+    }
+    expect(totals.findAll('.text-3xl').map(card => card.text())).toEqual(['7', '3', '2', '0', '0', '1', '1'])
   })
 
   it('creates a box for each component with disposition counters, including deferred issues in totals', async () => {
@@ -99,7 +120,7 @@ describe('Agentic Bug Refinement', () => {
     expect(hypershift.attributes('aria-pressed')).toBe('true')
     expect(wrapper.findAll('tbody tr')).toHaveLength(4)
     expect(wrapper.get('tbody').text()).not.toContain('OCPBUGS-10002')
-    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['4', '2', '2', '0', '0'])
+    expect(wrapper.findAll('.text-3xl').map(card => card.text())).toEqual(['4', '2', '2', '0', '0', '0', '0'])
     await wrapper.get('select').setValue('CNTRLPLANE')
     await wrapper.get('input').setValue('Sam')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)

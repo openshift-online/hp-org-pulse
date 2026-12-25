@@ -15,14 +15,14 @@
       <button class="rounded-lg bg-primary-600 px-4 py-2 text-white hover:bg-primary-700" @click="load">Retry</button>
     </div>
     <template v-else>
-      <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="refinement-project-totals">
+      <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-testid="refinement-project-totals">
         <div v-for="metric in metrics" :key="metric.label" class="rounded-lg border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
           <p class="text-3xl font-bold text-primary-600 dark:text-primary-400">{{ metric.value }}</p>
           <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ metric.label }}</p>
         </div>
       </div>
 
-      <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.</p>
+      <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Boxes follow Jira components across OCPBUGS, CNTRLPLANE, ROX, and ARO issues and USHIFT and OCPEDGE bugs. Bugs with multiple components appear in each matching box. Totals include deferred and unknown assessments.</p>
       <div class="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2" role="group" aria-label="Filter by component">
         <button
           v-for="team in teamCards"
@@ -66,7 +66,7 @@
 
       <div class="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         <h3 class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">Refined bugs ({{ filteredIssues.length }})</h3>
-        <p v-if="issues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No issues with the refined-by-agent label were found in OCPBUGS, CNTRLPLANE, ROX, or ARO.</p>
+        <p v-if="issues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No issues with the refined-by-agent label were found in OCPBUGS, CNTRLPLANE, ROX, or ARO, or among USHIFT and OCPEDGE bugs.</p>
         <p v-else-if="filteredIssues.length === 0" class="p-8 text-center text-sm text-gray-500 dark:text-gray-400">No refined bugs match your filters.</p>
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-sm">
@@ -120,7 +120,8 @@ import { useSortableRows } from '../composables/useSortableRows.js'
 import { DISPOSITION_COUNTERS, collator, componentsForIssue, dispositionClasses, dispositionLabel, dispositionTitle, dispositionValue, formatDate } from '../utils/issues.js'
 
 // The projects the server's refinement query covers (server/refine/jira/refinement.js), in summary card order.
-const PROJECTS = ['OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO']
+// USHIFT and OCPEDGE contribute only their Bug issues.
+const PROJECTS = ['OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO', 'USHIFT', 'OCPEDGE']
 const { data, loading, error, load } = useRefinement()
 const project = ref('')
 const search = ref('')
