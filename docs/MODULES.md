@@ -23,7 +23,12 @@ default), **Solve** (`solve`), **Refine** (`refine`), **Backport** (`backport`),
 view, so it shows greyed out and can't be clicked. Each page keeps its code in its own
 section folder: `client/<section>/`, `server/<section>/`, and
 `__tests__/{client,server}/<section>/`, where the sections are `pipeline` (both
-pipeline pages), `refine`, `solve`, `backport`, `risk`, and `cve`. `server/index.js`
+pipeline pages), `refine`, `solve`, `backport`, `risk`, and `cve`. Client code that
+sections can share lives in `client/common/`, with its tests in
+`__tests__/client/common/`. `openshiftEdge.js` holds the OpenShift Edge Jira projects
+(OCPEDGE and USHIFT) and the exact OCPBUGS component names from the Solve page's
+**Edge & Ecosystem** team, which spreads them into its own lists and keeps matching its
+components in any project. `server/index.js`
 serves each section's API under `/api/modules/hp-automation/<section>/` and gives each
 refresh job a section prefix (for example `hp-automation:refine-refresh`). Core keeps one
 export hook per module, so the sections share one that runs each section's hook and
@@ -64,6 +69,19 @@ Sorting preserves the component, project, and search filters and does not change
 the snapshot or counters. Before a header is clicked, Jira's snapshot order is
 preserved.
 See [the snapshot format](DATA-FORMATS.md#agentic-bug-refinement--bug-refinementdatajson).
+
+On the **Solve** page, an **OpenShift Edge Jira** box follows the team boxes. It is a
+Jira view rather than a team: it lists the Solve rows whose Jira key is in OCPEDGE or
+USHIFT, and OCPBUGS rows with one of the exact Edge component names in
+`client/common/openshiftEdge.js` (`inOpenShiftEdgeComponent`), whether or not they have a
+linked pull request. Like the Solve intake, it does not filter by issue type. It never
+uses a row's repository-derived team, so bot pull request rows count only through an
+OCPEDGE or USHIFT key and `NO-JIRA` rows never count. Selecting it narrows the stat cards
+and the table like a team box. Where team boxes show their repositories on hover or
+focus, its tooltip shows its Jira scope: the Edge projects, then one line per OCPBUGS
+Edge component. The **Edge & Ecosystem** team box keeps matching bot pull requests by
+repository and Jira rows by its projects and components in any project, and the page
+reads no Refine data.
 
 The **Bug Pipeline Guide** and **Bug Pipeline** pages live in the `pipeline` section.
 The pipeline has no Jira client, refresh job, or storage of its own:
