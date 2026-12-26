@@ -26,23 +26,23 @@
               ? 'bg-primary-600 text-white border-primary-600 shadow-md'
               : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
           ]"
-          :aria-describedby="reposForTeam(team.key).length ? `repos-${team.key}` : undefined"
+          :aria-describedby="teamTooltips[team.key]?.id"
           @click="selectedTeam = team.key"
         >
           <div class="text-sm font-semibold mb-2">{{ team.label }}</div>
 
-          <!-- Repos this team tracks, revealed on hover/focus. -->
+          <!-- Repos this team tracks, or the Jira view's scope, revealed on hover/focus. -->
           <span
-            v-if="reposForTeam(team.key).length"
-            :id="`repos-${team.key}`"
+            v-if="teamTooltips[team.key]"
+            :id="teamTooltips[team.key].id"
             role="tooltip"
             class="pointer-events-none absolute left-0 top-full z-20 mt-1 w-max max-w-xs rounded-md bg-gray-900 dark:bg-gray-700 px-3 py-2 text-xs font-normal text-left text-gray-100 shadow-lg opacity-0 invisible transition-opacity group-hover:opacity-100 group-hover:visible group-focus:opacity-100 group-focus:visible"
           >
             <span class="block mb-1 text-[10px] uppercase tracking-wider text-gray-400">
-              {{ reposForTeam(team.key).length }} {{ reposForTeam(team.key).length === 1 ? 'repo' : 'repos' }}
+              {{ teamTooltips[team.key].header }}
             </span>
-            <span v-for="repo in reposForTeam(team.key)" :key="repo" class="block whitespace-nowrap">
-              {{ repo }}
+            <span v-for="line in teamTooltips[team.key].lines" :key="line" class="block whitespace-nowrap">
+              {{ line }}
             </span>
           </span>
           <div class="flex items-center gap-2.5">
@@ -241,6 +241,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import LoadingOverlay from '@shared/client/components/LoadingOverlay.vue';
+import { OPENSHIFT_EDGE_COMPONENTS, OPENSHIFT_EDGE_PROJECTS, inOpenShiftEdgeComponent } from '../../common/openshiftEdge.js';
 
 const props = defineProps({
   agentData: { type: Object, default: null },
@@ -293,7 +294,7 @@ const TEAMS = [
     // Derived from gitlab.cee.redhat.com/hybrid-platforms/org:
     // Edge, CID, OKD, MultiArch, Metal Platform, IBM System Enablement, SPLAT.
     projectPrefixes: [
-      'OCPEDGE', 'USHIFT',                          // Edge
+      ...OPENSHIFT_EDGE_PROJECTS,                    // Edge
       'CLID',                                        // CID
       'OKD',                                         // OKD
       'MULTIARCH',                                   // Multi Architecture
@@ -301,11 +302,8 @@ const TEAMS = [
       'SPLAT', 'OPCT'                                // SPLAT
     ],
     components: [
-      // Edge
-      'MicroShift', 'Installer / Single Node OpenShift',
-      'Two Node Fencing', 'Two Node with Arbiter',
-      'Logical Volume Manager Storage',
-      'Topology Transitions',
+      // Edge; like the rest of this list, matched in any project
+      ...OPENSHIFT_EDGE_COMPONENTS,
       // CID
       'oc-mirror', 'mirror-gui',
       // Multi Architecture + IBM System Enablement
@@ -318,6 +316,22 @@ const TEAMS = [
   { key: 'acs', label: 'ACS', projectPrefixes: ['ROX'] },
   { key: 'aro', label: 'ARO', projectPrefixes: ['ARO'] },
 ];
+
+// OpenShift Edge Jira is a Jira view, not a team: it never trusts a row's repository-derived
+// `team`. It matches rows of any issue type whose Jira key is in an OpenShift Edge project, and
+// OCPBUGS rows with an exact OpenShift Edge component, whether or not they have a linked PR. Bot
+// PR rows carry no components, so they match only through an Edge project key, and NO-JIRA rows
+// never match.
+const EDGE_JIRA_VIEW = { key: 'openshift-edge-jira', label: 'OpenShift Edge Jira' };
+// Its tooltip lists the Jira scope where team boxes list repos: the Edge projects, then each OCPBUGS component.
+const EDGE_JIRA_SCOPE = [OPENSHIFT_EDGE_PROJECTS.join(', '), ...OPENSHIFT_EDGE_COMPONENTS.map(component => `OCPBUGS: ${component}`)];
+// A Jira key: project, then number.
+const KEY_RE = /^([A-Z][A-Z0-9]*)-(\d+)$/;
+
+function isOpenShiftEdgeJiraRow(issue) {
+  const project = KEY_RE.exec(issue.key || '')?.[1];
+  return OPENSHIFT_EDGE_PROJECTS.includes(project) || inOpenShiftEdgeComponent({ project, components: issue.components });
+}
 
 // Table columns, in render order. Each `key` matches a SORTERS entry, so the
 // header row and the sort logic can never drift apart.
@@ -365,7 +379,8 @@ function ariaSort(column) {
 
 const teamOptions = computed(() => [
   { key: 'all', label: 'All Teams', components: [] },
-  ...TEAMS
+  ...TEAMS,
+  EDGE_JIRA_VIEW
 ]);
 
 const jiraHost = computed(() => props.agentData?.jiraHost || 'https://redhat.atlassian.net');
@@ -384,6 +399,17 @@ function reposForTeam(teamKey) {
   }
   return map[teamKey] || [];
 }
+
+// Each box's hover/focus tooltip: the repos a team tracks, or the Jira scope of the
+// OpenShift Edge Jira view. A box without one renders no tooltip.
+function tooltipForTeam(teamKey) {
+  if (teamKey === EDGE_JIRA_VIEW.key) return { id: `scope-${teamKey}`, header: 'Jira scope', lines: EDGE_JIRA_SCOPE };
+  const repos = reposForTeam(teamKey);
+  if (!repos.length) return null;
+  return { id: `repos-${teamKey}`, header: `${repos.length} ${repos.length === 1 ? 'repo' : 'repos'}`, lines: repos };
+}
+
+const teamTooltips = computed(() => Object.fromEntries(teamOptions.value.map(team => [team.key, tooltipForTeam(team.key)])));
 
 function issueMatchesTeam(issue, team) {
   // Rows sourced from a chai-bot PR carry an authoritative team (derived from
@@ -406,6 +432,7 @@ function issueMatchesTeam(issue, team) {
 
 function filterByTeam(issues, teamKey) {
   if (teamKey === 'all') return issues;
+  if (teamKey === EDGE_JIRA_VIEW.key) return issues.filter(isOpenShiftEdgeJiraRow);
   const team = TEAMS.find(t => t.key === teamKey);
   if (!team) return issues;
   return issues.filter(i => issueMatchesTeam(i, team));
@@ -493,7 +520,6 @@ const displayMetrics = computed(() => {
 // Jira keys sort naturally: by project, then numerically, so OCPBUGS-9 comes
 // before OCPBUGS-100 rather than after it lexicographically. NO-JIRA rows have
 // no number and sort last within their group.
-const KEY_RE = /^([A-Z][A-Z0-9]*)-(\d+)$/;
 
 function compareKeys(a, b) {
   const ma = KEY_RE.exec(a.key || '');

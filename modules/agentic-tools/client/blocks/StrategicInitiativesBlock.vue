@@ -29,7 +29,7 @@ const MODULE_TOOLS = [
     view: 'refine',
     id: 'agentic-bug-refinement',
     title: 'Agentic Bug Refinement',
-    description: 'Track OCPBUGS, CNTRLPLANE, ROX, and ARO issues refined by Chai.',
+    description: 'Track OCPBUGS, CNTRLPLANE, ROX, and ARO issues and USHIFT and OCPEDGE bugs refined by Chai.',
     icon: 'clipboard-check'
   },
   {

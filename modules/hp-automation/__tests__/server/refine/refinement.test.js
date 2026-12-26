@@ -41,7 +41,7 @@ describe('agentic bug refinement', () => {
       .mockResolvedValueOnce({ issues: [{ key: 'CNTRLPLANE-2', fields: { status: { name: 'Closed' } } }], isLast: true })
       .mockResolvedValue({ comments: [], total: 0 })
     const issues = await fetchRefinedIssues(jiraRequest)
-    expect(REFINEMENT_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" ORDER BY updated DESC')
+    expect(REFINEMENT_JQL).toBe('(project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) OR (project IN (USHIFT, OCPEDGE) AND issuetype = Bug)) AND labels = "refined-by-agent" ORDER BY updated DESC')
     const firstQuery = new URL(jiraRequest.mock.calls[0][0], 'https://jira.example.com').searchParams
     expect(firstQuery.get('jql')).toBe(REFINEMENT_JQL)
     expect(firstQuery.get('fields')).not.toContain('comment')
@@ -205,8 +205,8 @@ describe('agentic bug refinement', () => {
       }[query.get('jql')]
     })
     const issues = await fetchRefinedIssues(jiraRequest)
-    expect(PR_POSTED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" AND status WAS POST')
-    expect(MERGED_JQL).toBe('project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) AND labels = "refined-by-agent" AND status WAS MODIFIED')
+    expect(PR_POSTED_JQL).toBe('(project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) OR (project IN (USHIFT, OCPEDGE) AND issuetype = Bug)) AND labels = "refined-by-agent" AND status WAS POST')
+    expect(MERGED_JQL).toBe('(project IN (OCPBUGS, CNTRLPLANE, ROX, ARO) OR (project IN (USHIFT, OCPEDGE) AND issuetype = Bug)) AND labels = "refined-by-agent" AND status WAS MODIFIED')
     expect(issues.map(({ key, prPosted, merged, backports }) => ({ key, prPosted, merged, backports }))).toEqual([
       { key: 'OCPBUGS-1', prPosted: true, merged: true, backports: [
         { key: 'OCPBUGS-2', branch: 'release-4.22', status: 'POST', prPosted: true, merged: false },
@@ -215,6 +215,26 @@ describe('agentic bug refinement', () => {
       { key: 'OCPBUGS-2', prPosted: true, merged: false, backports: [] },
       { key: 'OCPBUGS-3', prPosted: true, merged: false, backports: [] },
       { key: 'OCPBUGS-4', prPosted: false, merged: false, backports: [] }
+    ])
+  })
+
+  it('reads USHIFT and OCPEDGE bugs from every component with the same refine:v1 markers and pull request links', async () => {
+    const jiraRequest = vi.fn(async url => {
+      if (url.includes('/USHIFT-1/comment')) return { comments: [{ id: '11', created: '2026-10-15T08:00:00Z', body: '[refine:v1] outcome=SOLVE' }], total: 1 }
+      if (url.includes('/OCPEDGE-2/comment')) return { comments: [{ id: '12', created: '2026-10-15T09:00:00Z', body: '[refine:v1] outcome=NEEDS_INFO' }], total: 1 }
+      if (url.includes('/comment')) return { comments: [], total: 0 }
+      if (url.includes('/USHIFT-1/remotelink')) return [{ object: { url: 'https://github.com/example-org/example-edge/pull/7' } }]
+      if (url.includes('/remotelink')) return []
+      const query = new URL(url, 'https://jira.example.com').searchParams
+      return query.get('jql') === REFINEMENT_JQL ? { issues: [
+        { key: 'USHIFT-1', fields: { project: { key: 'USHIFT' }, status: { name: 'New' }, components: [{ name: 'Example Edge component' }], labels: ['refined-by-agent'] } },
+        { key: 'OCPEDGE-2', fields: { project: { key: 'OCPEDGE' }, status: { name: 'New' }, components: [], labels: ['refined-by-agent', 'needs-info'] } }
+      ] } : { issues: [] }
+    })
+    const issues = await fetchRefinedIssues(jiraRequest)
+    expect(issues.map(({ key, project, components, disposition, dispositionCommentId, prPosted, merged, pullRequests }) => ({ key, project, components, disposition, dispositionCommentId, prPosted, merged, pullRequests }))).toEqual([
+      { key: 'USHIFT-1', project: 'USHIFT', components: ['Example Edge component'], disposition: 'SOLVE', dispositionCommentId: '11', prPosted: true, merged: false, pullRequests: [{ url: 'https://github.com/example-org/example-edge/pull/7', repo: 'example-org/example-edge', number: 7 }] },
+      { key: 'OCPEDGE-2', project: 'OCPEDGE', components: [], disposition: 'NEEDS_INFO', dispositionCommentId: '12', prPosted: false, merged: false, pullRequests: [] }
     ])
   })
 

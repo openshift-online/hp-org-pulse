@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AgentContent from '../../../client/solve/components/AgentContent.vue'
+import { OPENSHIFT_EDGE_COMPONENTS, OPENSHIFT_EDGE_PROJECTS } from '../../../client/common/openshiftEdge.js'
 
 describe('AgentContent', () => {
   const sampleData = {
@@ -395,6 +396,177 @@ describe('AgentContent', () => {
   })
 
 
+  describe('Edge Jira rows without a linked PR', () => {
+    function edgeRow(key, components = []) {
+      return { key, summary: `Example Edge issue ${key}`, status: 'New', issueType: 'Bug', priority: 'Major', created: '2026-07-06', updated: '2026-07-07', labels: ['issue-for-agent'], components, assignee: null, agentState: 'new', processed: false }
+    }
+
+    async function selectEdge(wrapper) {
+      const button = wrapper.findAll('button').find(b => b.text().startsWith('Edge & Ecosystem'))
+      await button.trigger('click')
+      return button
+    }
+
+    function cells(wrapper, key) {
+      const row = wrapper.findAll('tbody tr').find(tr => tr.findAll('td')[0].text() === key)
+      return row.findAll('td').map(td => td.text())
+    }
+
+    it.each(OPENSHIFT_EDGE_PROJECTS)('lists a %s Jira row with no PR under Edge & Ecosystem', async (project) => {
+      const issue = edgeRow(`${project}-300`)
+      const wrapper = mount(AgentContent, {
+        props: { agentData: { ...sampleData, issues: [issue] } }
+      })
+      const button = await selectEdge(wrapper)
+      expect(renderedKeys(wrapper)).toEqual([issue.key])
+      expect(cells(wrapper, issue.key)).toEqual([issue.key, issue.summary, '—', '—', 'New'])
+      expect(button.findAll('.text-xl').map(n => n.text())).toEqual(['1', '0', '0', '—'])
+      expect(button.get('[title]').attributes('title')).toBe('No pull requests yet')
+      await wrapper.find('select[aria-label="Filter by PR status"]').setValue('none')
+      expect(renderedKeys(wrapper)).toEqual([issue.key])
+    })
+
+    it.each(OPENSHIFT_EDGE_COMPONENTS)('lists an OCPBUGS row in the %s component with no PR under Edge & Ecosystem', async (component) => {
+      const issue = edgeRow('OCPBUGS-300', [component])
+      const wrapper = mount(AgentContent, {
+        props: { agentData: { ...sampleData, issues: [issue] } }
+      })
+      const button = await selectEdge(wrapper)
+      expect(renderedKeys(wrapper)).toEqual(['OCPBUGS-300'])
+      expect(cells(wrapper, 'OCPBUGS-300')).toEqual(['OCPBUGS-300', issue.summary, '—', '—', 'New'])
+      expect(button.findAll('.text-xl').map(n => n.text())).toEqual(['1', '0', '0', '—'])
+      await wrapper.find('select[aria-label="Filter by PR status"]').setValue('none')
+      expect(renderedKeys(wrapper)).toEqual(['OCPBUGS-300'])
+    })
+
+    it('matches Edge component names exactly', async () => {
+      const issues = [
+        edgeRow('OCPBUGS-301', ['microshift']),
+        edgeRow('OCPBUGS-302', ['MicroShift / Networking']),
+        edgeRow('OCPBUGS-303', ['Two Node'])
+      ]
+      const wrapper = mount(AgentContent, {
+        props: { agentData: { ...sampleData, issues } }
+      })
+      await selectEdge(wrapper)
+      expect(wrapper.text()).toContain('No issues match your filters.')
+    })
+
+    it('matches Edge component names in any Jira project', async () => {
+      const issue = edgeRow('CNTRLPLANE-300', ['MicroShift'])
+      const wrapper = mount(AgentContent, {
+        props: { agentData: { ...sampleData, issues: [issue] } }
+      })
+      const button = await selectEdge(wrapper)
+      expect(renderedKeys(wrapper)).toEqual(['CNTRLPLANE-300'])
+      expect(button.findAll('.text-xl').map(n => n.text())).toEqual(['1', '0', '0', '—'])
+    })
+
+    it('measures the merge rate on Edge bot PR rows while counting Edge Jira rows without a PR', async () => {
+      const issues = [
+        edgeRow('USHIFT-301'),
+        edgeRow('OCPBUGS-304', ['MicroShift']),
+        { ...edgeRow('OCPBUGS-305'), team: 'edge-ecosystem', agentState: 'closed', prUrl: 'https://github.com/openshift/microshift/pull/9301', prState: 'MERGED' },
+        // A bot PR row belongs to its repository's team even when its Jira issue looks like Edge work.
+        { ...edgeRow('USHIFT-302', ['MicroShift']), team: 'hypershift', prUrl: 'https://github.com/openshift/hypershift/pull/9302', prState: 'OPEN' }
+      ]
+      const wrapper = mount(AgentContent, {
+        props: { agentData: { ...sampleData, issues } }
+      })
+      const button = await selectEdge(wrapper)
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-301', 'OCPBUGS-304', 'OCPBUGS-305'])
+      expect(button.findAll('.text-xl').map(n => n.text())).toEqual(['3', '0', '1', '100%'])
+      expect(button.get('[title]').attributes('title')).toBe('1 of 1 rows with a PR have merged')
+      expect(button.get('[role="tooltip"]').text()).toContain('microshift')
+      await wrapper.find('select[aria-label="Filter by PR status"]').setValue('none')
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-301', 'OCPBUGS-304'])
+      const hypershift = wrapper.findAll('button').find(b => b.text().startsWith('HyperShift'))
+      await hypershift.trigger('click')
+      await wrapper.find('select[aria-label="Filter by PR status"]').setValue('all')
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-302'])
+    })
+  })
+
+  describe('OpenShift Edge Jira view', () => {
+    const row = (key, overrides = {}) => ({ key, summary: `Example ${key}`, status: 'New', issueType: 'Bug', priority: 'Major', created: '2026-07-06', updated: '2026-07-07', labels: ['issue-for-agent'], components: [], assignee: null, agentState: 'new', processed: false, ...overrides })
+    const issues = [
+      row('USHIFT-500'),
+      row('OCPEDGE-500', { agentState: 'closed', status: 'Closed', linkedPrs: [{ repo: 'openshift/microshift', team: 'edge-ecosystem', number: 9500, url: 'https://github.com/openshift/microshift/pull/9500', state: 'MERGED', author: 'x' }] }),
+      row('OCPBUGS-500', { components: ['MicroShift'] }),
+      row('OCPBUGS-501', { components: ['Logical Volume Manager Storage'], agentState: 'in-progress', status: 'In Progress', linkedPrs: [{ repo: 'openshift/lvm-operator', team: 'edge-ecosystem', number: 9501, url: 'https://github.com/openshift/lvm-operator/pull/9501', state: 'OPEN', author: 'x' }] }),
+      row('OCPBUGS-502', { components: ['HyperShift'] }),
+      row('CNTRLPLANE-500', { components: ['MicroShift'] }),
+      // Bot PR rows: repository-only attribution must not place them in the Jira view.
+      row('NO-JIRA', { issueType: 'Unknown', labels: [], team: 'edge-ecosystem', agentState: 'in-progress', source: 'chai-bot-pr', prUrl: 'https://github.com/openshift/microshift/pull/9502', prState: 'OPEN' }),
+      row('OCPBUGS-503', { issueType: 'Unknown', labels: [], team: 'edge-ecosystem', agentState: 'in-progress', source: 'chai-bot-pr', prUrl: 'https://github.com/openshift/microshift/pull/9503', prState: 'OPEN' }),
+      // A bot PR row with an Edge project key is Jira evidence, whatever its repository's team.
+      row('OCPEDGE-501', { issueType: 'Unknown', labels: [], team: 'hypershift', agentState: 'in-progress', source: 'chai-bot-pr', prUrl: 'https://github.com/openshift/hypershift/pull/9504', prState: 'OPEN' }),
+      // Solve's view counts any issue type, unlike Refine's Bug-only OCPBUGS rule.
+      row('OCPBUGS-505', { issueType: 'Story', components: ['Topology Transitions'] })
+    ]
+    const agentData = { ...sampleData, issues }
+
+    function teamButton(wrapper, label) {
+      return wrapper.findAll('button').find(b => b.text().startsWith(label))
+    }
+
+    it('lists Edge project rows and OCPBUGS rows in exact Edge components, with or without a PR', async () => {
+      const wrapper = mount(AgentContent, { props: { agentData } })
+      const edge = teamButton(wrapper, 'OpenShift Edge Jira')
+      await edge.trigger('click')
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-500', 'OCPEDGE-500', 'OCPBUGS-500', 'OCPBUGS-501', 'OCPEDGE-501', 'OCPBUGS-505'])
+      expect(edge.findAll('.text-xl').map(n => n.text())).toEqual(['6', '2', '1', '33%'])
+      // The stat cards follow the selected view.
+      expect(wrapper.findAll('.text-2xl').map(n => n.text())).toEqual(['6', '3', '0', '2', '1', '0%'])
+      // Rows without a linked PR stay in the view.
+      await wrapper.find('select[aria-label="Filter by PR status"]').setValue('none')
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-500', 'OCPBUGS-500', 'OCPBUGS-505'])
+      expect(wrapper.findAll('.text-2xl')[0].text()).toBe('6')
+    })
+
+    it('shows its Jira scope in the same hover tooltip team boxes use for repos', () => {
+      const wrapper = mount(AgentContent, { props: { agentData } })
+      const edge = teamButton(wrapper, 'OpenShift Edge Jira')
+      const tooltip = edge.get('[role="tooltip"]')
+      expect(edge.attributes('aria-describedby')).toBe(tooltip.attributes('id'))
+      expect(edge.attributes('title')).toBeUndefined()
+      expect(tooltip.findAll('span').map(line => line.text())).toEqual([
+        'Jira scope',
+        'OCPEDGE, USHIFT',
+        'OCPBUGS: MicroShift',
+        'OCPBUGS: Installer / Single Node OpenShift',
+        'OCPBUGS: Two Node Fencing',
+        'OCPBUGS: Two Node with Arbiter',
+        'OCPBUGS: Logical Volume Manager Storage',
+        'OCPBUGS: Topology Transitions'
+      ])
+      // Same element and styling as a team's repo tooltip.
+      const repos = teamButton(wrapper, 'Edge & Ecosystem').get('[role="tooltip"]')
+      expect(tooltip.classes()).toEqual(repos.classes())
+    })
+
+    it('keeps the Edge & Ecosystem team view and the All Teams metrics as they were', async () => {
+      const wrapper = mount(AgentContent, { props: { agentData } })
+      expect(wrapper.findAll('.text-2xl')[0].text()).toBe(String(sampleData.metrics.totalIssues))
+      const ecosystem = teamButton(wrapper, 'Edge & Ecosystem')
+      expect(ecosystem.get('[role="tooltip"]').text()).toContain('microshift')
+      await ecosystem.trigger('click')
+      expect(renderedKeys(wrapper)).toEqual(['USHIFT-500', 'OCPEDGE-500', 'OCPBUGS-500', 'OCPBUGS-501', 'CNTRLPLANE-500', 'NO-JIRA', 'OCPBUGS-503', 'OCPBUGS-505'])
+      await teamButton(wrapper, 'HyperShift').trigger('click')
+      expect(renderedKeys(wrapper)).toEqual(['OCPBUGS-502', 'OCPEDGE-501'])
+      await teamButton(wrapper, 'All Teams').trigger('click')
+      expect(wrapper.findAll('.text-2xl')[0].text()).toBe(String(sampleData.metrics.totalIssues))
+    })
+
+    it('shows an empty OpenShift Edge Jira view when no row qualifies', async () => {
+      const wrapper = mount(AgentContent, { props: { agentData: { ...sampleData, issues: [row('OCPBUGS-504', { components: ['HyperShift'] })] } } })
+      const edge = teamButton(wrapper, 'OpenShift Edge Jira')
+      await edge.trigger('click')
+      expect(edge.findAll('.text-xl').map(n => n.text())).toEqual(['0', '0', '0', '—'])
+      expect(wrapper.text()).toContain('No issues match your filters.')
+    })
+  })
+
   // Row keys in table order, so sort assertions read as the visible ordering.
   function renderedKeys(wrapper) {
     return wrapper.findAll('tbody tr').map(tr => tr.findAll('td')[0].text())
@@ -664,13 +836,14 @@ describe('AgentContent', () => {
       expect(btn.find('[role="tooltip"]').attributes('id')).toBe('repos-mco')
     })
 
-    it('renders without tooltips when the server sends no teamRepos', () => {
+    it('renders no repo tooltips when the server sends no teamRepos', () => {
       const { teamRepos, ...withoutRepos } = sampleData
       expect(teamRepos).toBeTruthy()
       const wrapper = mount(AgentContent, {
         props: { agentData: withoutRepos, loading: false, error: null }
       })
-      expect(wrapper.findAll('[role="tooltip"]')).toHaveLength(0)
+      // Only the OpenShift Edge Jira view's scope tooltip remains; it does not come from teamRepos.
+      expect(wrapper.findAll('[role="tooltip"]').map(tooltip => tooltip.attributes('id'))).toEqual(['scope-openshift-edge-jira'])
       // The boxes themselves still render.
       expect(teamButton(wrapper, 'MCO').exists()).toBe(true)
     })

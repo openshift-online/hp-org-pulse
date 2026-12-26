@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
+import { OPENSHIFT_EDGE_PROJECTS } from '../../../client/common/openshiftEdge.js'
+
 const { REPO_TEAMS, AGENT_REPOS, REPO_TEAM_BY_NAME, TEAM_REPOS } = require('../../../server/solve/github/prs')
+const { PROJECTS } = require('../../../server/solve/jira/fetcher')
 
 const here = dirname(fileURLToPath(import.meta.url))
 const vuePath = resolve(here, '../../../client/solve/components/AgentContent.vue')
@@ -176,5 +179,11 @@ describe('REPO_TEAMS', () => {
     for (const team of Object.keys(TEAM_REPOS)) {
       expect(clientKeys).toContain(team)
     }
+  })
+})
+
+describe('OpenShift Edge scope', () => {
+  it('keeps every Edge project the Solve view matches in the Solve Jira intake', () => {
+    for (const project of OPENSHIFT_EDGE_PROJECTS) expect(PROJECTS).toContain(project)
   })
 })

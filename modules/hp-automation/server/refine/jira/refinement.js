@@ -1,8 +1,10 @@
 const { fetchAllJqlResults } = require('../../../../../shared/server/jira')
 
-// The Refine view (client/refine/views/MainView.vue) lists the same projects; keep both in sync.
+// The Refine view (client/refine/views/MainView.vue) lists these projects followed by BUG_ONLY_PROJECTS; keep both in sync.
 const PROJECTS = ['OCPBUGS', 'CNTRLPLANE', 'ROX', 'ARO']
-const SCOPE = `project IN (${PROJECTS.join(', ')}) AND labels = "refined-by-agent"`
+// OpenShift Edge projects also hold stories and epics, so only their Bug issues count, from every component.
+const BUG_ONLY_PROJECTS = ['USHIFT', 'OCPEDGE']
+const SCOPE = `(project IN (${PROJECTS.join(', ')}) OR (project IN (${BUG_ONLY_PROJECTS.join(', ')}) AND issuetype = Bug)) AND labels = "refined-by-agent"`
 const REFINEMENT_JQL = `${SCOPE} ORDER BY updated DESC`
 // The OpenShift bug lifecycle moves an issue to POST when a pull request is linked and to MODIFIED when it merges.
 const PR_POSTED_JQL = `${SCOPE} AND status WAS POST`

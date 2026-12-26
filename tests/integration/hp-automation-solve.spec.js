@@ -104,6 +104,86 @@ test.describe('Jira Solve Agent Module @hp-automation', () => {
     expect(page.errors).toHaveLength(0)
   })
 
+  test('keeps Edge Jira rows without a linked PR in Edge & Ecosystem', async ({ page }) => {
+    await page.route('**/api/modules/hp-automation/solve/data', async route => {
+      const response = await route.fetch()
+      const data = await response.json()
+      const issue = (key, summary, components = []) => ({ key, summary, status: 'New', issueType: 'Bug', priority: 'Normal', labels: ['issue-for-agent'], components, assignee: null, agentState: 'new', processed: false })
+      await route.fulfill({ response, json: { ...data, issues: [
+        ...data.issues,
+        issue('USHIFT-42', 'Example MicroShift issue'),
+        issue('OCPEDGE-42', 'Example Edge issue'),
+        issue('OCPBUGS-60042', 'Example Two Node Fencing bug', ['Two Node Fencing'])
+      ] } })
+    })
+    await page.goto('/#/hp-automation/solve')
+    await page.waitForLoadState('networkidle')
+
+    const edge = page.getByRole('button', { name: /^Edge & Ecosystem/ })
+    await edge.click()
+    await expect(edge.locator('.text-xl')).toHaveText(['3', '0', '0', '—'])
+    const rows = page.locator('tbody tr')
+    await expect(rows.locator('td:first-child')).toHaveText(['USHIFT-42', 'OCPEDGE-42', 'OCPBUGS-60042'])
+    await expect(rows.locator('td:nth-child(3)')).toHaveText(['—', '—', '—'])
+    await page.getByLabel('Filter by PR status').selectOption('none')
+    await expect(rows.locator('td:first-child')).toHaveText(['USHIFT-42', 'OCPEDGE-42', 'OCPBUGS-60042'])
+    await expect(page.getByRole('link', { name: 'TRT-1001', exact: true })).toHaveCount(0)
+    expect(page.errors).toHaveLength(0)
+  })
+
+  test('reports OpenShift Edge Jira rows by Jira key and exact OCPBUGS components', async ({ page }) => {
+    await page.route('**/api/modules/hp-automation/solve/data', async route => {
+      const response = await route.fetch()
+      const data = await response.json()
+      const issue = (key, extra = {}) => ({ key, summary: `Example ${key}`, status: 'New', issueType: 'Bug', priority: 'Normal', labels: ['issue-for-agent'], components: [], assignee: null, agentState: 'new', processed: false, ...extra })
+      await route.fulfill({ response, json: { ...data, issues: [
+        ...data.issues,
+        issue('USHIFT-43'),
+        issue('OCPBUGS-60043', { components: ['Two Node with Arbiter'] }),
+        issue('CNTRLPLANE-43', { components: ['MicroShift'] }),
+        issue('NO-JIRA', { labels: [], team: 'edge-ecosystem', source: 'chai-bot-pr', prUrl: 'https://github.com/openshift/microshift/pull/9543', prState: 'OPEN' })
+      ] } })
+    })
+    await page.goto('/#/hp-automation/solve')
+    await page.waitForLoadState('networkidle')
+
+    const edge = page.getByRole('button', { name: /^OpenShift Edge Jira/ })
+    // Like a team box's repo list, its Jira scope shows on hover or keyboard focus.
+    const tooltip = edge.locator('[role="tooltip"]')
+    await expect(tooltip).toBeHidden()
+    await edge.hover()
+    await expect(tooltip).toBeVisible()
+    await expect(tooltip.locator('span')).toHaveText([
+      'Jira scope',
+      'OCPEDGE, USHIFT',
+      'OCPBUGS: MicroShift',
+      'OCPBUGS: Installer / Single Node OpenShift',
+      'OCPBUGS: Two Node Fencing',
+      'OCPBUGS: Two Node with Arbiter',
+      'OCPBUGS: Logical Volume Manager Storage',
+      'OCPBUGS: Topology Transitions'
+    ])
+    await page.mouse.move(0, 0)
+    await expect(tooltip).toBeHidden()
+    await edge.focus()
+    await expect(tooltip).toBeVisible()
+
+    await edge.click()
+    await expect(edge.locator('.text-xl')).toHaveText(['2', '0', '0', '—'])
+    const keys = page.locator('tbody tr td:first-child')
+    await expect(keys).toHaveText(['USHIFT-43', 'OCPBUGS-60043'])
+    // Neither row has a linked pull request, and both stay listed.
+    await page.getByLabel('Filter by PR status').selectOption('none')
+    await expect(keys).toHaveText(['USHIFT-43', 'OCPBUGS-60043'])
+    await page.getByLabel('Filter by PR status').selectOption('all')
+
+    // The Edge & Ecosystem team keeps matching components in any project and bot PRs by repository.
+    await page.getByRole('button', { name: /^Edge & Ecosystem/ }).click()
+    await expect(page.getByRole('link', { name: 'CNTRLPLANE-43', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'microshift#9543', exact: true })).toBeVisible()
+    expect(page.errors).toHaveLength(0)
+  })
+
   test('filters OAPE projects, OCPBUGS components, and bot PRs', async ({ page }) => {
     await page.goto('/#/hp-automation/solve')
     await page.waitForLoadState('networkidle')
